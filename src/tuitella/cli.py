@@ -55,6 +55,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=0,
         help="Rolling text-log memory entries from prior frames (0 disables memory)",
     )
+    p_run.add_argument(
+        "--motion-threshold",
+        type=float,
+        default=0.0,
+        help="Skip VLM and reuse prior answers when 32x32 frame diff < threshold (0 disables)",
+    )
     p_run.add_argument("--out", help="Write JSONL stream to file instead of stdout")
     _add_backend_flags(p_run)
 

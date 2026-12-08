@@ -86,6 +86,7 @@ TOOL_MANIFEST: tuple[ToolSpec, ...] = (
                 "max_frames": {"type": ["integer", "null"], "minimum": 1},
                 "duration": {"type": ["number", "null"], "minimum": 0.1},
                 "memory_window": {"type": "integer", "minimum": 0, "default": 0},
+                "motion_threshold": {"type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0},
                 "out": {"type": ["string", "null"], "description": "Optional output JSONL file path."},
                 "connect": {"type": ["string", "null"], "description": "Running llama-server URL."},
                 "model": {"type": ["string", "null"], "description": "GGUF model path to launch."},

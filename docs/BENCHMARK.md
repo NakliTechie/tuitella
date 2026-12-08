@@ -24,3 +24,17 @@ Recorded before any optimisation (strict Feature complete → Benchmark → Opti
 Inspecting `llama-server` slot timings during the baseline run showed two concrete gaps:
 1. **Redundant warm-up prefill on single-question frames and non-caching backbones:** `llamajev` always runs `N + 1` calls (1 warm-up + `N` branches) per frame. On `StreamingBench` (`N = 1`), it ran 2 full image encodes + prefills per question (`188 ms + 250 ms = 438 ms`). On `LFM3-VL-2B` (hybrid conv/attention), `cached_tokens` across branches was `0`, so the warm-up call added ~160 ms of pure overhead on every frame.
 2. **No motion gate for static frames:** In continuous camera-trap / home-camera streams, unchanged frames still trigger full VLM inference.
+
+## After Optimise (2026-12-08)
+
+Two targeted changes with zero accuracy regression:
+1. **Skip redundant warm-up prefill** (`src/tuitella/engine.py`): skip the `N + 1` warm-up call when `N = 1` or when the backend reports `cached_tokens == 0` on multi-branch frames.
+2. **32x32 grayscale motion gate** (`src/tuitella/motion.py`, `--motion-threshold`): skip VLM inference and reuse prior typed answers (tagged `reused_from_frame`) when frame diff is below threshold.
+
+| Suite | Baseline FPS | Optimised FPS | Speedup | Accuracy (before → after) |
+|---|---:|---:|---:|---|
+| Local Batch A (4 Q/frame) | 1.134 | **1.180** | +4.1% | 44/48 (91.7%) → 44/48 (91.7%) |
+| Local Batch B (memory, 4–5 Q/frame) | 0.767 | **1.012** | +31.9% | 26/30 (86.7%) → 26/30 (86.7%) |
+| Local Batch C (location, 2 Q/frame) | 1.269 | **1.269** | 0.0% | 10/10 (100.0%) → 10/10 (100.0%) |
+| `StreamingBench` (30 MCQs, 1 Q/frame) | 2.349 | **4.980** | **2.12x** | 15/30 (50.0%) → 15/30 (50.0%) |
+| `roe-deer-trail.webm` (6 frames @ 1 FPS, `--motion-threshold 0.03`) | — | **8.230** | — | 5/6 static frames reused (0.729 s total) |

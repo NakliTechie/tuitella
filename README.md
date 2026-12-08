@@ -2,7 +2,7 @@
 
 **Ask standing typed questions about a live video stream and get typed answers with probabilities on your own machine.**
 
-*One local process. Video files and webcams. Yes/no, choice, and count answers as JSONL. No account, no telemetry.*
+*One local process. Video files and webcams. Yes/no, choice, count, memory, location text, and bounding boxes as JSONL. No account, no telemetry.*
 
 ## Install
 
@@ -13,13 +13,13 @@ uv sync
 uv run tuitella status --json
 ```
 
-Stream typed answers over a video file (auto-launching `llama-server`):
+Stream typed answers over a video file (with optional rolling memory and motion gate):
 
 ```bash
 uv run tuitella run \
   --video eval/clips/bird-feeder.ogv \
   --questions examples/camera-trap.json \
-  --fps 1 \
+  --fps 1 --memory-window 16 --motion-threshold 0.03 \
   --model /path/to/LFM3-VL-2B-Q4_K_M.gguf \
   --mmproj /path/to/mmproj-LFM3-VL-2B-F16.gguf
 ```
@@ -43,37 +43,33 @@ Every command dispatches through one declarative tool manifest (`src/tuitella/ma
 uv run tuitella status --json                       # single perception act: runtime, backend, last run
 uv run tuitella sources [--video f.mp4] --json      # list webcams and verify a video path
 uv run tuitella validate --questions q.json --json  # validate standing questions schema
-uv run tuitella run --video f.mp4 --questions q.json [--realtime] [--out events.jsonl]
+uv run tuitella run --video f.mp4 --questions q.json [--realtime] [--memory-window N] [--motion-threshold T]
 uv run tuitella eval --manifest eval/manifest.json --model M.gguf --mmproj P.gguf --json
 uv run tuitella manifest                            # emit full declarative tool manifest
 ```
 
-## Event format
+## Question types & event stream
 
-`tuitella run` emits one JSON object per line:
-- `answer`: `frame_index`, `frame_ts_s`, `captured_at_ms`, `answered_at_ms`, `age_ms`, `latency_ms`, `dropped_before_frame`, `question_id`, `question_type`, `answer` (value, probability, per-option probabilities, confidence).
-- `drop`: `dropped_count`, `first_dropped_index`, `last_dropped_index`, `reason` (`evaluator_busy`), emitted whenever stale frames are dropped in `--realtime` or `--webcam` mode.
-- `summary`: `verdict`, `frames_captured`, `frames_evaluated`, `frames_dropped`, `observed_fps`, `elapsed_s`.
+- **Questions:** `yes_no`, `choice` (2–64 options), `count` (`0..N+`), `location_text`, `bbox` (normalized `[x1, y1, x2, y2]`), plus `uses_memory: true` for questions about earlier moments via rolling text-log memory.
+- **JSONL events:** `answer` (frame timestamp, `age_ms`, `latency_ms`, `dropped_before_frame`, optional `reused_from_frame`, typed answer with probabilities), `drop` (`evaluator_busy`), and `summary`.
 
 ## Verify it yourself
 
 ```bash
 uv run ruff check src tests
 uv run pytest -v
-uv run tuitella eval --manifest eval/manifest.json --model M.gguf --mmproj P.gguf --json
+uv run python scripts/benchmark.py --model M.gguf --mmproj P.gguf --sb-videos 6
 ```
 
-Observed on Batch A (2026-12-08, `LFM3-VL-2B-Q4_K_M.gguf` + `mmproj-LFM3-VL-2B-F16.gguf`, 4 public camera-trap / bird-feeder clips, 12 moments, 4 questions/frame, **observed, not a benchmark**):
+Measured 2026-12-08 on `LFM3-VL-2B-Q4_K_M.gguf` + `mmproj-LFM3-VL-2B-F16.gguf` (Apple Silicon Metal, `max_size=448`, full detail in [docs/BENCHMARK.md](docs/BENCHMARK.md)):
 
-| Question type | Correct | Accuracy |
-|---|---|---|
-| `yes_no` | 12 / 12 | 100.0% |
-| `choice` | 22 / 24 | 91.7% |
-| `count` | 10 / 12 | 83.3% |
-| **Overall** | **44 / 48** | **91.7%** |
-
-Observed throughput: **0.881 FPS** on 4 questions/frame (1.436 FPS on 3 questions/frame during the `bird-feeder.ogv` stream check).
+| Suite | Accuracy | Baseline FPS | Optimised FPS |
+|---|---:|---:|---:|
+| Local Batch A (4 clips, 12 frames, 4 Q/frame) | 44 / 48 (91.7%) | 1.134 | **1.180** |
+| Local Batch B (3 clips, 9 frames, memory) | 26 / 30 (86.7%) | 0.767 | **1.012** |
+| Local Batch C (4 clips, 5 frames, location + bbox) | 10 / 10 (100.0%) | 1.269 | **1.269** |
+| `StreamingBench` (6 videos in `201-250`, 30 MCQs) | 15 / 30 (50.0%) | 2.349 | **4.980** |
 
 ## License
 
-MIT. See [docs/SPEC.md](docs/SPEC.md) for the §0 agent contract and architecture.
+MIT. See [docs/SPEC.md](docs/SPEC.md), [docs/MEMORY-STUDY.md](docs/MEMORY-STUDY.md), and [docs/BENCHMARK.md](docs/BENCHMARK.md).

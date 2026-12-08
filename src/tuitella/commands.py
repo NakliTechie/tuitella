@@ -125,6 +125,7 @@ def build_command_bus() -> CommandBus:
                         max_frames=args.get("max_frames"),
                         duration_s=args.get("duration"),
                         memory_window=int(args.get("memory_window") or 0),
+                        motion_threshold=float(args.get("motion_threshold") or 0.0),
                         out=fh,
                     )
             else:
@@ -139,6 +140,7 @@ def build_command_bus() -> CommandBus:
                     max_frames=args.get("max_frames"),
                     duration_s=args.get("duration"),
                     memory_window=int(args.get("memory_window") or 0),
+                    motion_threshold=float(args.get("motion_threshold") or 0.0),
                     out=sys.stdout,
                 )
         return summary.to_event()

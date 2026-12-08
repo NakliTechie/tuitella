@@ -13,8 +13,10 @@ from typing import Protocol, Self
 import httpx
 from llamajev.backend import BackendError, LlamaClient, Props
 from llamajev.config import Settings as JevSettings
-from llamajev.prompts import PromptCompiler
+from llamajev.models import SystemOneResponse, Usage
+from llamajev.prompts import PromptCompiler, build_messages
 from llamajev.runtime import start_backend, stop_backend, wait_ready
+from llamajev.scoring import answer as score_branch
 from llamajev.service import EvaluationService, RequestError
 
 from .errors import TuitellaError
@@ -118,6 +120,7 @@ class LlamaJevEngine:
         self._http: httpx.AsyncClient | None = None
         self._service: EvaluationService | None = None
         self.props: Props | None = None
+        self._prefix_cache_effective: bool | None = None
 
     async def __aenter__(self) -> Self:
         cfg = self.config
@@ -342,17 +345,24 @@ class LlamaJevEngine:
                 model=self._service.settings.model_alias,
                 context_text=context_text,
             )
+            skip_warmup = len(jev_qs) == 1 or self._prefix_cache_effective is False
             try:
-                evaluation = await self._service.evaluate(req)
+                if skip_warmup:
+                    resp = await self._evaluate_jev_direct(req)
+                    answers.update(from_jev_response(jev_set, resp))
+                else:
+                    evaluation = await self._service.evaluate(req)
+                    if len(jev_qs) > 1 and self._prefix_cache_effective is None:
+                        self._prefix_cache_effective = evaluation.cached_tokens > 0
+                    answers.update(from_jev_response(jev_set, evaluation.response))
+                    prefill_ms = evaluation.prefill_ms
+                    branches_ms = evaluation.branches_ms
             except (RequestError, BackendError) as exc:
                 raise TuitellaError(
                     "EVALUATION_FAILED",
                     f"Frame evaluation failed ({exc.code}): {exc}",
                     "Check llama-server logs and image/question limits.",
                 ) from exc
-            answers.update(from_jev_response(jev_set, evaluation.response))
-            prefill_ms = evaluation.prefill_ms
-            branches_ms = evaluation.branches_ms
 
         for qid, q in loc_qs.items():
             answers[qid] = await self._evaluate_location(jpeg_bytes, q, context_text=context_text)
@@ -363,4 +373,38 @@ class LlamaJevEngine:
             latency_ms=round(elapsed_ms, 2),
             prefill_ms=round(prefill_ms, 2),
             branches_ms=round(branches_ms, 2),
+        )
+
+    async def _evaluate_jev_direct(self, request) -> SystemOneResponse:
+        """Run llamajev branches without the N+1 warm-up call (used when N=1 or cache is ineffective)."""
+        assert self._service is not None
+        svc = self._service
+        messages, images, marker = build_messages(
+            request,
+            svc.props.vision,
+            max_images=svc.settings.max_images,
+            max_image_bytes=svc.settings.max_image_bytes,
+            max_image_pixels=svc.settings.max_image_pixels,
+            max_total_image_pixels=svc.settings.max_total_image_pixels,
+        )
+        rendered = await svc.backend.apply_template(messages)
+        prepared = svc.compiler.compile(request, rendered, marker, images)
+        slot = await svc.slots.acquire() if svc.slots else None
+        try:
+            results, _retries, _retry_cached, retry_input = await svc._branches(
+                prepared.prefix, prepared.branches, prepared.images, slot
+            )
+        finally:
+            if svc.slots and slot is not None:
+                svc.slots.release(slot)
+        decoded = {}
+        input_tokens = retry_input
+        for branch, gen in results:
+            logprobs = [gen.logprobs[tid] for tid in branch.label_ids]
+            decoded[branch.question_id] = score_branch(branch, logprobs, svc.settings.temperature)
+            input_tokens += gen.total_prompt_tokens
+        return SystemOneResponse(
+            model=request.model,
+            answers=decoded,
+            usage=Usage(input_tokens=input_tokens, output_tokens=len(results)),
         )
