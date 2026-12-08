@@ -1,0 +1,169 @@
+{
+  "version": "1",
+  "clips": [
+    {
+      "id": "roe-deer-trail",
+      "path": "clips/roe-deer-trail.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Capreolus_capreolus-roe_deer-Bulgaria-male_VP8.webm",
+      "licence": "CC BY-SA 4.0",
+      "attribution": "Wikimedia Commons contributors (Bulgaria camera trap, 2017)",
+      "questions": {
+        "animal_present": {
+          "type": "yes_no",
+          "instructions": "Is there an animal visible in the frame?"
+        },
+        "lighting": {
+          "type": "choice",
+          "instructions": "What are the lighting conditions of this scene?",
+          "options": {
+            "day": "Daylight or bright natural outdoor light",
+            "night": "Nighttime or dark infrared monochrome camera-trap scene"
+          }
+        },
+        "animal_type": {
+          "type": "choice",
+          "instructions": "Which animal is visible in the frame?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "No animal visible"
+          }
+        },
+        "animal_count": {
+          "type": "count",
+          "instructions": "How many animals are visible in the frame?",
+          "max_count": 4
+        }
+      },
+      "moments": [
+        {"ts_s": 1.5, "expected": {"animal_present": true, "lighting": "night", "animal_type": "deer", "animal_count": 1}},
+        {"ts_s": 5.0, "expected": {"animal_present": true, "lighting": "night", "animal_type": "deer", "animal_count": 1}},
+        {"ts_s": 8.5, "expected": {"animal_present": true, "lighting": "night", "animal_type": "deer", "animal_count": 1}}
+      ]
+    },
+    {
+      "id": "gray-fox-trail",
+      "path": "clips/gray-fox-trail.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Gray_fox_(Urocyon_cinereoargenteus)_in_New_Mexico.webm",
+      "licence": "CC BY 3.0",
+      "attribution": "Wikimedia Commons contributors (New Mexico camera trap)",
+      "questions": {
+        "animal_present": {
+          "type": "yes_no",
+          "instructions": "Is there an animal visible in the frame?"
+        },
+        "lighting": {
+          "type": "choice",
+          "instructions": "What are the lighting conditions of this scene?",
+          "options": {
+            "day": "Daylight or bright natural outdoor light",
+            "night": "Nighttime or dark infrared monochrome camera-trap scene"
+          }
+        },
+        "animal_type": {
+          "type": "choice",
+          "instructions": "Which animal is visible in the frame?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "No animal visible"
+          }
+        },
+        "animal_count": {
+          "type": "count",
+          "instructions": "How many animals are visible in the frame?",
+          "max_count": 4
+        }
+      },
+      "moments": [
+        {"ts_s": 4.65, "expected": {"animal_present": true, "lighting": "night", "animal_type": "fox", "animal_count": 1}},
+        {"ts_s": 15.5, "expected": {"animal_present": true, "lighting": "night", "animal_type": "fox", "animal_count": 1}},
+        {"ts_s": 26.35, "expected": {"animal_present": true, "lighting": "night", "animal_type": "fox", "animal_count": 1}}
+      ]
+    },
+    {
+      "id": "red-fox-trail",
+      "path": "clips/red-fox-trail.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Vulpes_vulpes-red_fox-Bulgaria_VP8.webm",
+      "licence": "CC BY-SA 4.0",
+      "attribution": "Wikimedia Commons contributors (Bulgaria camera trap, 2017)",
+      "questions": {
+        "animal_present": {
+          "type": "yes_no",
+          "instructions": "Is there an animal visible in the frame?"
+        },
+        "lighting": {
+          "type": "choice",
+          "instructions": "What are the lighting conditions of this scene?",
+          "options": {
+            "day": "Daylight or bright natural outdoor light",
+            "night": "Nighttime or dark infrared monochrome camera-trap scene"
+          }
+        },
+        "animal_type": {
+          "type": "choice",
+          "instructions": "Which animal is visible in the frame?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "No animal visible"
+          }
+        },
+        "animal_count": {
+          "type": "count",
+          "instructions": "How many animals are visible in the frame?",
+          "max_count": 4
+        }
+      },
+      "moments": [
+        {"ts_s": 0.75, "expected": {"animal_present": true, "lighting": "day", "animal_type": "fox", "animal_count": 1}},
+        {"ts_s": 2.5, "expected": {"animal_present": true, "lighting": "day", "animal_type": "fox", "animal_count": 1}},
+        {"ts_s": 4.25, "expected": {"animal_present": true, "lighting": "day", "animal_type": "fox", "animal_count": 1}}
+      ]
+    },
+    {
+      "id": "bird-feeder",
+      "path": "clips/bird-feeder.ogv",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cyanistes_caeruleus_-garden_bird_feeder-8.ogv",
+      "licence": "CC BY 2.0",
+      "attribution": "Wikimedia Commons contributors (garden bird feeder)",
+      "questions": {
+        "animal_present": {
+          "type": "yes_no",
+          "instructions": "Is there an animal visible in the frame?"
+        },
+        "lighting": {
+          "type": "choice",
+          "instructions": "What are the lighting conditions of this scene?",
+          "options": {
+            "day": "Daylight or bright natural outdoor light",
+            "night": "Nighttime or dark infrared monochrome camera-trap scene"
+          }
+        },
+        "animal_type": {
+          "type": "choice",
+          "instructions": "Which animal is visible in the frame?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "No animal visible"
+          }
+        },
+        "animal_count": {
+          "type": "count",
+          "instructions": "How many animals are visible in the frame?",
+          "max_count": 4
+        }
+      },
+      "moments": [
+        {"ts_s": 1.52, "expected": {"animal_present": true, "lighting": "day", "animal_type": "bird", "animal_count": 1}},
+        {"ts_s": 5.07, "expected": {"animal_present": true, "lighting": "day", "animal_type": "bird", "animal_count": 1}},
+        {"ts_s": 8.63, "expected": {"animal_present": false, "lighting": "day", "animal_type": "none", "animal_count": 0}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "questions": {
+    "animal_present": {
+      "type": "yes_no",
+      "instructions": "Is there at least one animal clearly visible in the frame?"
+    },
+    "lighting": {
+      "type": "choice",
+      "instructions": "What are the lighting conditions of the scene?",
+      "options": {
+        "day": "Daylight or bright natural outdoor light",
+        "night": "Nighttime, dark, or infrared monochrome trail-camera scene"
+      }
+    },
+    "animal_count": {
+      "type": "count",
+      "instructions": "How many animals are visible in the frame?",
+      "max_count": 4
+    }
+  }
+}
