@@ -1,0 +1,6 @@
+.DS_Store
+/plan
+.artifacts/
+tmp/
+.venv/
+__pycache__/
