@@ -32,6 +32,8 @@ class FrameEvaluator(Protocol):
         self,
         jpeg_bytes: bytes,
         question_set: QuestionSet,
+        *,
+        context_text: str | None = None,
     ) -> EvalOutcome: ...
 
 
@@ -210,6 +212,8 @@ class LlamaJevEngine:
         self,
         jpeg_bytes: bytes,
         question_set: QuestionSet,
+        *,
+        context_text: str | None = None,
     ) -> EvalOutcome:
         if self._service is None:
             raise TuitellaError(
@@ -217,7 +221,12 @@ class LlamaJevEngine:
                 "Engine is not started",
                 "Use `async with LlamaJevEngine(config):` before evaluating frames.",
             )
-        req = to_jev_request(question_set, jpeg_bytes, model=self._service.settings.model_alias)
+        req = to_jev_request(
+            question_set,
+            jpeg_bytes,
+            model=self._service.settings.model_alias,
+            context_text=context_text,
+        )
         t0 = time.perf_counter()
         try:
             evaluation = await self._service.evaluate(req)

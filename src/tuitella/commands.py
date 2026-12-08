@@ -124,6 +124,7 @@ def build_command_bus() -> CommandBus:
                         pace=pace,
                         max_frames=args.get("max_frames"),
                         duration_s=args.get("duration"),
+                        memory_window=int(args.get("memory_window") or 0),
                         out=fh,
                     )
             else:
@@ -137,6 +138,7 @@ def build_command_bus() -> CommandBus:
                     pace=pace,
                     max_frames=args.get("max_frames"),
                     duration_s=args.get("duration"),
+                    memory_window=int(args.get("memory_window") or 0),
                     out=sys.stdout,
                 )
         return summary.to_event()
@@ -149,6 +151,7 @@ def build_command_bus() -> CommandBus:
                 manifest_path,
                 engine,
                 max_size=int(args.get("max_size") or 448),
+                memory_window=int(args.get("memory_window") or 0),
             )
 
     async def handle_manifest(args: dict[str, Any]) -> dict[str, Any]:

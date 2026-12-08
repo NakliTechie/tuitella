@@ -1,0 +1,211 @@
+{
+  "version": "1",
+  "clips": [
+    {
+      "id": "bird-feeder-memory",
+      "path": "clips/bird-feeder.ogv",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cyanistes_caeruleus_-garden_bird_feeder-8.ogv",
+      "licence": "CC BY 2.0",
+      "attribution": "Wikimedia Commons contributors (garden bird feeder)",
+      "memory_window": 16,
+      "questions": {
+        "animal_present": {
+          "type": "yes_no",
+          "instructions": "Is there an animal visible in the current image right now?"
+        },
+        "animal_type": {
+          "type": "choice",
+          "instructions": "Which animal is visible in the current image right now?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "No animal visible"
+          }
+        },
+        "animal_seen_earlier": {
+          "type": "yes_no",
+          "instructions": "According to the earlier observations log, was an animal visible earlier in this video?",
+          "uses_memory": true
+        },
+        "animal_left": {
+          "type": "yes_no",
+          "instructions": "Was an animal present in earlier observations, and is there NO animal visible in the current image?",
+          "uses_memory": true
+        },
+        "earlier_animal_type": {
+          "type": "choice",
+          "instructions": "According to the earlier observations log, which animal was seen earlier in this video?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "None"
+          },
+          "uses_memory": true
+        }
+      },
+      "moments": [
+        {
+          "ts_s": 1.52,
+          "expected": {
+            "animal_present": true,
+            "animal_seen_earlier": false,
+            "animal_left": false,
+            "earlier_animal_type": "none"
+          }
+        },
+        {
+          "ts_s": 5.07,
+          "expected": {
+            "animal_present": true,
+            "animal_seen_earlier": true,
+            "animal_left": false,
+            "earlier_animal_type": "bird"
+          }
+        },
+        {
+          "ts_s": 8.63,
+          "expected": {
+            "animal_present": false,
+            "animal_seen_earlier": true,
+            "animal_left": true,
+            "earlier_animal_type": "bird"
+          }
+        }
+      ]
+    },
+    {
+      "id": "roe-deer-memory",
+      "path": "clips/roe-deer-trail.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Capreolus_capreolus-roe_deer-Bulgaria-male_VP8.webm",
+      "licence": "CC BY-SA 4.0",
+      "attribution": "Wikimedia Commons contributors (Bulgaria camera trap, 2017)",
+      "memory_window": 16,
+      "questions": {
+        "animal_present": {
+          "type": "yes_no",
+          "instructions": "Is there an animal visible in the current image right now?"
+        },
+        "animal_type": {
+          "type": "choice",
+          "instructions": "Which animal is visible in the current image right now?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "No animal visible"
+          }
+        },
+        "animal_seen_earlier": {
+          "type": "yes_no",
+          "instructions": "According to the earlier observations log, was an animal visible earlier in this video?",
+          "uses_memory": true
+        },
+        "earlier_animal_type": {
+          "type": "choice",
+          "instructions": "According to the earlier observations log, which animal was seen earlier in this video?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "None"
+          },
+          "uses_memory": true
+        }
+      },
+      "moments": [
+        {
+          "ts_s": 1.5,
+          "expected": {
+            "animal_present": true,
+            "animal_seen_earlier": false,
+            "earlier_animal_type": "none"
+          }
+        },
+        {
+          "ts_s": 5.0,
+          "expected": {
+            "animal_present": true,
+            "animal_seen_earlier": true,
+            "earlier_animal_type": "deer"
+          }
+        },
+        {
+          "ts_s": 8.5,
+          "expected": {
+            "animal_present": true,
+            "animal_seen_earlier": true,
+            "earlier_animal_type": "deer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "red-fox-memory",
+      "path": "clips/red-fox-trail.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Vulpes_vulpes-red_fox-Bulgaria_VP8.webm",
+      "licence": "CC BY-SA 4.0",
+      "attribution": "Wikimedia Commons contributors (Bulgaria camera trap, 2017)",
+      "memory_window": 16,
+      "questions": {
+        "animal_present": {
+          "type": "yes_no",
+          "instructions": "Is there an animal visible in the current image right now?"
+        },
+        "animal_type": {
+          "type": "choice",
+          "instructions": "Which animal is visible in the current image right now?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "No animal visible"
+          }
+        },
+        "animal_seen_earlier": {
+          "type": "yes_no",
+          "instructions": "According to the earlier observations log, was an animal visible earlier in this video?",
+          "uses_memory": true
+        },
+        "earlier_animal_type": {
+          "type": "choice",
+          "instructions": "According to the earlier observations log, which animal was seen earlier in this video?",
+          "options": {
+            "deer": "A deer",
+            "fox": "A fox",
+            "bird": "A bird",
+            "none": "None"
+          },
+          "uses_memory": true
+        }
+      },
+      "moments": [
+        {
+          "ts_s": 0.75,
+          "expected": {
+            "animal_present": true,
+            "animal_seen_earlier": false,
+            "earlier_animal_type": "none"
+          }
+        },
+        {
+          "ts_s": 2.5,
+          "expected": {
+            "animal_present": true,
+            "animal_seen_earlier": true,
+            "earlier_animal_type": "fox"
+          }
+        },
+        {
+          "ts_s": 4.25,
+          "expected": {
+            "animal_present": true,
+            "animal_seen_earlier": true,
+            "earlier_animal_type": "fox"
+          }
+        }
+      ]
+    }
+  ]
+}

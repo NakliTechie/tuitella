@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Literal, TextIO
 
 from .engine import FrameEvaluator
+from .memory import AnswerLogMemory
 from .questions import QuestionSet
 from .sources import LatestFrameMailbox, PaceMode, produce_frames
 
@@ -69,6 +70,46 @@ def _emit(out: TextIO, record: dict[str, object]) -> None:
     out.flush()
 
 
+async def evaluate_with_memory(
+    evaluator: FrameEvaluator,
+    jpeg_bytes: bytes,
+    question_set: QuestionSet,
+    *,
+    frame_index: int,
+    ts_s: float,
+    memory: AnswerLogMemory | None,
+) -> tuple[dict[str, object], float]:
+    """Evaluate current-frame questions cleanly, then memory questions with rolling log context."""
+    current_qs = {qid: q for qid, q in question_set.questions.items() if not q.uses_memory}
+    memory_qs = {qid: q for qid, q in question_set.questions.items() if q.uses_memory}
+
+    answers = {}
+    latency_ms = 0.0
+    if current_qs:
+        cur_outcome = await evaluator.evaluate_frame(
+            jpeg_bytes, QuestionSet(questions=current_qs), context_text=None
+        )
+        answers.update(cur_outcome.answers)
+        latency_ms += cur_outcome.latency_ms
+
+    if memory_qs:
+        cur_line = (
+            memory.format_entry(frame_index, ts_s, answers, question_set)
+            if memory is not None
+            else None
+        )
+        ctx = memory.format_context(current_line=cur_line) if memory is not None else None
+        mem_outcome = await evaluator.evaluate_frame(
+            jpeg_bytes, QuestionSet(questions=memory_qs), context_text=ctx
+        )
+        answers.update(mem_outcome.answers)
+        latency_ms += mem_outcome.latency_ms
+
+    if memory is not None:
+        memory.record(frame_index, ts_s, answers, question_set)
+    return answers, round(latency_ms, 2)
+
+
 async def run_stream(
     *,
     evaluator: FrameEvaluator,
@@ -80,12 +121,14 @@ async def run_stream(
     pace: PaceMode | None = None,
     max_frames: int | None = None,
     duration_s: float | None = None,
+    memory_window: int = 0,
     out: TextIO,
     state_root: Path | None = None,
 ) -> StreamSummary:
     """Run capture + evaluation concurrently and write JSONL events to `out`."""
     resolved_pace: PaceMode = pace or ("realtime" if source_kind == "webcam" else "asap")
     mailbox = LatestFrameMailbox(pace=resolved_pace)
+    memory = AnswerLogMemory(max_entries=memory_window) if memory_window > 0 else None
     producer = asyncio.create_task(
         produce_frames(
             mailbox,
@@ -119,13 +162,20 @@ async def run_stream(
                     },
                 )
 
-            outcome = await evaluator.evaluate_frame(frame.jpeg_bytes, question_set)
+            answers, latency_ms = await evaluate_with_memory(
+                evaluator,
+                frame.jpeg_bytes,
+                question_set,
+                frame_index=frame.index,
+                ts_s=frame.ts_s,
+                memory=memory,
+            )
             answered_at_ms = int(time.time() * 1000)
             age_ms = round(max(0.0, float(answered_at_ms - frame.captured_at_ms)), 2)
             frames_evaluated += 1
 
             for qid, q in question_set.questions.items():
-                ans = outcome.answers[qid]
+                ans = answers[qid]
                 _emit(
                     out,
                     {
@@ -135,7 +185,7 @@ async def run_stream(
                         "captured_at_ms": frame.captured_at_ms,
                         "answered_at_ms": answered_at_ms,
                         "age_ms": age_ms,
-                        "latency_ms": outcome.latency_ms,
+                        "latency_ms": latency_ms,
                         "dropped_before_frame": dropped_before,
                         "question_id": qid,
                         "question_type": q.type,

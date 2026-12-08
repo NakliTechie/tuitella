@@ -75,7 +75,13 @@ class FakeEvaluator:
         self.delay_s = delay_s
         self.calls = 0
 
-    async def evaluate_frame(self, jpeg_bytes: bytes, question_set: QuestionSet) -> EvalOutcome:
+    async def evaluate_frame(
+        self,
+        jpeg_bytes: bytes,
+        question_set: QuestionSet,
+        *,
+        context_text: str | None = None,
+    ) -> EvalOutcome:
         if self.delay_s:
             await asyncio.sleep(self.delay_s)
         self.calls += 1

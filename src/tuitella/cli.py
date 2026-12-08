@@ -49,12 +49,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--realtime", action="store_true", help="Pace file input at realtime and drop stale frames")
     p_run.add_argument("--max-frames", type=int, help="Stop after capturing N frames")
     p_run.add_argument("--duration", type=float, help="Stop after N seconds")
+    p_run.add_argument(
+        "--memory-window",
+        type=int,
+        default=0,
+        help="Rolling text-log memory entries from prior frames (0 disables memory)",
+    )
     p_run.add_argument("--out", help="Write JSONL stream to file instead of stdout")
     _add_backend_flags(p_run)
 
     p_eval = sub.add_parser("eval", help="Evaluate a labelled clip manifest (fail-closed).")
     p_eval.add_argument("--manifest", required=True, help="Path to eval/manifest.json")
     p_eval.add_argument("--max-size", type=int, default=448, help="Max frame side in pixels (default 448)")
+    p_eval.add_argument(
+        "--memory-window",
+        type=int,
+        default=0,
+        help="Override clip memory window (0 uses each clip's manifest setting)",
+    )
     p_eval.add_argument("--json", action="store_true", help="Emit structured JSON")
     _add_backend_flags(p_eval)
 

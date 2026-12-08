@@ -85,6 +85,7 @@ TOOL_MANIFEST: tuple[ToolSpec, ...] = (
                 "realtime": {"type": "boolean", "default": False},
                 "max_frames": {"type": ["integer", "null"], "minimum": 1},
                 "duration": {"type": ["number", "null"], "minimum": 0.1},
+                "memory_window": {"type": "integer", "minimum": 0, "default": 0},
                 "out": {"type": ["string", "null"], "description": "Optional output JSONL file path."},
                 "connect": {"type": ["string", "null"], "description": "Running llama-server URL."},
                 "model": {"type": ["string", "null"], "description": "GGUF model path to launch."},
@@ -106,6 +107,7 @@ TOOL_MANIFEST: tuple[ToolSpec, ...] = (
             "properties": {
                 "manifest": {"type": "string", "description": "Path to eval manifest JSON."},
                 "max_size": {"type": "integer", "minimum": 64, "default": 448},
+                "memory_window": {"type": "integer", "minimum": 0, "default": 0},
                 "connect": {"type": ["string", "null"]},
                 "model": {"type": ["string", "null"]},
                 "mmproj": {"type": ["string", "null"]},

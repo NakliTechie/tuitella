@@ -49,18 +49,21 @@ class YesNoQuestion(StrictModel):
     instructions: str = Field(min_length=1)
     yes_label: str = Field(default="Yes", min_length=1)
     no_label: str = Field(default="No", min_length=1)
+    uses_memory: bool = False
 
 
 class ChoiceQuestion(StrictModel):
     type: Literal["choice"]
     instructions: str = Field(min_length=1)
     options: dict[str, str | None] = Field(min_length=2, max_length=64)
+    uses_memory: bool = False
 
 
 class CountQuestion(StrictModel):
     type: Literal["count"]
     instructions: str = Field(min_length=1)
     max_count: int = Field(default=DEFAULT_MAX_COUNT, ge=1, le=MAX_COUNT_LIMIT)
+    uses_memory: bool = False
 
     def bucket_labels(self) -> list[str]:
         return [str(i) for i in range(self.max_count)] + [f"{self.max_count}+"]

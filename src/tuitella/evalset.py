@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .engine import FrameEvaluator
 from .errors import TuitellaError
+from .memory import AnswerLogMemory
 from .questions import (
     ChoiceAnswer,
     CountAnswer,
@@ -20,6 +21,7 @@ from .questions import (
     YesNoAnswer,
 )
 from .sources import extract_frame_at_ts
+from .stream import evaluate_with_memory
 
 
 class EvalMoment(BaseModel):
@@ -37,6 +39,7 @@ class EvalClip(BaseModel):
     attribution: str = Field(default="")
     questions: dict[str, Question] = Field(min_length=1)
     moments: list[EvalMoment] = Field(min_length=1)
+    memory_window: int = Field(default=0, ge=0)
 
 
 class EvalManifest(BaseModel):
@@ -80,6 +83,7 @@ async def evaluate_manifest(
     evaluator: FrameEvaluator,
     *,
     max_size: int = 448,
+    memory_window: int = 0,
 ) -> dict[str, Any]:
     """Run all labelled moments and return a bounded accuracy + observed FPS report.
 
@@ -104,11 +108,20 @@ async def evaluate_manifest(
             errors.append({"clip_id": clip.id, "error": f"missing clip file: {clip_path}"})
             continue
         qset = QuestionSet(questions=clip.questions)
-        for moment in clip.moments:
+        effective_window = memory_window if memory_window > 0 else clip.memory_window
+        memory = AnswerLogMemory(max_entries=effective_window) if effective_window > 0 else None
+        for idx, moment in enumerate(clip.moments):
             try:
                 jpeg = extract_frame_at_ts(clip_path, moment.ts_s, max_size=max_size)
                 t0 = time.perf_counter()
-                outcome = await evaluator.evaluate_frame(jpeg, qset)
+                answers, _ = await evaluate_with_memory(
+                    evaluator,
+                    jpeg,
+                    qset,
+                    frame_index=idx,
+                    ts_s=moment.ts_s,
+                    memory=memory,
+                )
                 total_eval_s += time.perf_counter() - t0
                 frames_evaluated += 1
             except TuitellaError as exc:
@@ -129,7 +142,7 @@ async def evaluate_manifest(
                         {"clip_id": clip.id, "ts_s": moment.ts_s, "error": f"unknown question {qid!r}"}
                     )
                     continue
-                actual = outcome.answers[qid]
+                actual = answers[qid]
                 bucket = by_type[q.type]
                 bucket["total"] += 1
                 if answer_matches(expected_val, actual):
