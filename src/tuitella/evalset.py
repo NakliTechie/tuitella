@@ -13,12 +13,15 @@ from .engine import FrameEvaluator
 from .errors import TuitellaError
 from .memory import AnswerLogMemory
 from .questions import (
+    BBoxAnswer,
     ChoiceAnswer,
     CountAnswer,
+    LocationTextAnswer,
     Question,
     QuestionSet,
     TypedAnswer,
     YesNoAnswer,
+    bbox_iou,
 )
 from .sources import extract_frame_at_ts
 from .stream import evaluate_with_memory
@@ -27,7 +30,7 @@ from .stream import evaluate_with_memory
 class EvalMoment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ts_s: float = Field(ge=0.0)
-    expected: dict[str, bool | str | int] = Field(min_length=1)
+    expected: dict[str, Any] = Field(min_length=1)
 
 
 class EvalClip(BaseModel):
@@ -66,7 +69,7 @@ def load_eval_manifest(path: Path) -> EvalManifest:
         ) from exc
 
 
-def answer_matches(expected: bool | str | int, actual: TypedAnswer) -> bool:
+def answer_matches(expected: Any, actual: TypedAnswer) -> bool:
     if isinstance(actual, YesNoAnswer):
         return bool(expected) is actual.value
     if isinstance(actual, ChoiceAnswer):
@@ -75,6 +78,23 @@ def answer_matches(expected: bool | str | int, actual: TypedAnswer) -> bool:
         if isinstance(expected, str):
             return expected == actual.label
         return int(expected) == actual.value
+    if isinstance(actual, LocationTextAnswer):
+        text = actual.value.lower()
+        if isinstance(expected, list):
+            return any(str(kw).lower() in text for kw in expected)
+        return str(expected).lower() in text
+    if isinstance(actual, BBoxAnswer):
+        if expected is None or (isinstance(expected, dict) and expected.get("found") is False):
+            return not actual.found
+        if not actual.found or actual.bbox is None:
+            return False
+        if isinstance(expected, dict):
+            box = [float(v) for v in expected["bbox"]]
+            min_iou = float(expected.get("min_iou", 0.15))
+        else:
+            box = [float(v) for v in expected]
+            min_iou = 0.15
+        return bbox_iou(box, actual.bbox) >= min_iou
     return False
 
 
@@ -96,6 +116,8 @@ async def evaluate_manifest(
         "yes_no": {"correct": 0, "total": 0},
         "choice": {"correct": 0, "total": 0},
         "count": {"correct": 0, "total": 0},
+        "location_text": {"correct": 0, "total": 0},
+        "bbox": {"correct": 0, "total": 0},
     }
     mismatches: list[dict[str, object]] = []
     frames_evaluated = 0
@@ -148,7 +170,12 @@ async def evaluate_manifest(
                 if answer_matches(expected_val, actual):
                     bucket["correct"] += 1
                 else:
-                    actual_val = actual.label if isinstance(actual, CountAnswer) else actual.value
+                    if isinstance(actual, CountAnswer):
+                        actual_val: object = actual.label
+                    elif isinstance(actual, BBoxAnswer):
+                        actual_val = actual.bbox if actual.found else None
+                    else:
+                        actual_val = actual.value
                     mismatches.append(
                         {
                             "clip_id": clip.id,

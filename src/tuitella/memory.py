@@ -6,8 +6,10 @@ from collections import deque
 from dataclasses import dataclass
 
 from .questions import (
+    BBoxAnswer,
     ChoiceAnswer,
     CountAnswer,
+    LocationTextAnswer,
     QuestionSet,
     TypedAnswer,
     YesNoAnswer,
@@ -28,6 +30,10 @@ def _format_answer(ans: TypedAnswer) -> str:
         return f"{ans.value} ({ans.probability:.2f})"
     if isinstance(ans, CountAnswer):
         return f"{ans.label} ({ans.probability:.2f})"
+    if isinstance(ans, LocationTextAnswer):
+        return f"{ans.value!r}"
+    if isinstance(ans, BBoxAnswer):
+        return f"bbox={ans.bbox}" if ans.found else "bbox=none"
     return str(ans)
 
 

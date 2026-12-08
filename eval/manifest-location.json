@@ -1,0 +1,112 @@
+{
+  "version": "1",
+  "clips": [
+    {
+      "id": "roe-deer-location",
+      "path": "clips/roe-deer-trail.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Capreolus_capreolus-roe_deer-Bulgaria-male_VP8.webm",
+      "licence": "CC BY-SA 4.0",
+      "questions": {
+        "where": {
+          "type": "location_text",
+          "instructions": "Where is the animal located in the frame?"
+        },
+        "box": {
+          "type": "bbox",
+          "instructions": "Locate the deer in the frame."
+        }
+      },
+      "moments": [
+        {
+          "ts_s": 1.5,
+          "expected": {
+            "where": ["left", "upper left", "middle left"],
+            "box": {"bbox": [0.05, 0.32, 0.20, 0.56], "min_iou": 0.15}
+          }
+        }
+      ]
+    },
+    {
+      "id": "gray-fox-location",
+      "path": "clips/gray-fox-trail.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Gray_fox_(Urocyon_cinereoargenteus)_in_New_Mexico.webm",
+      "licence": "CC BY 3.0",
+      "questions": {
+        "where": {
+          "type": "location_text",
+          "instructions": "Where is the animal located in the frame?"
+        },
+        "box": {
+          "type": "bbox",
+          "instructions": "Locate the fox in the frame."
+        }
+      },
+      "moments": [
+        {
+          "ts_s": 15.5,
+          "expected": {
+            "where": ["right", "bottom right", "lower right"],
+            "box": {"bbox": [0.58, 0.35, 0.96, 0.92], "min_iou": 0.15}
+          }
+        }
+      ]
+    },
+    {
+      "id": "red-fox-location",
+      "path": "clips/red-fox-trail.webm",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Vulpes_vulpes-red_fox-Bulgaria_VP8.webm",
+      "licence": "CC BY-SA 4.0",
+      "questions": {
+        "where": {
+          "type": "location_text",
+          "instructions": "Where is the animal located in the frame?"
+        },
+        "box": {
+          "type": "bbox",
+          "instructions": "Locate the fox in the frame."
+        }
+      },
+      "moments": [
+        {
+          "ts_s": 2.5,
+          "expected": {
+            "where": ["left", "center", "bottom", "lower", "middle"],
+            "box": {"bbox": [0.22, 0.48, 0.44, 0.74], "min_iou": 0.15}
+          }
+        }
+      ]
+    },
+    {
+      "id": "bird-feeder-location",
+      "path": "clips/bird-feeder.ogv",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cyanistes_caeruleus_-garden_bird_feeder-8.ogv",
+      "licence": "CC BY 2.0",
+      "questions": {
+        "where": {
+          "type": "location_text",
+          "instructions": "Where is the bird located in the frame? Say 'none' if no bird is visible."
+        },
+        "box": {
+          "type": "bbox",
+          "instructions": "Locate the bird in the frame."
+        }
+      },
+      "moments": [
+        {
+          "ts_s": 1.52,
+          "expected": {
+            "where": ["center", "middle", "feeder", "left"],
+            "box": {"bbox": [0.32, 0.32, 0.56, 0.99], "min_iou": 0.15}
+          }
+        },
+        {
+          "ts_s": 8.63,
+          "expected": {
+            "where": ["none", "no bird", "not visible", "absent"],
+            "box": {"found": false}
+          }
+        }
+      ]
+    }
+  ]
+}

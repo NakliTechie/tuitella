@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import shutil
 import subprocess
 import time
@@ -16,7 +18,17 @@ from llamajev.runtime import start_backend, stop_backend, wait_ready
 from llamajev.service import EvaluationService, RequestError
 
 from .errors import TuitellaError
-from .questions import QuestionSet, TypedAnswer, from_jev_response, to_jev_request
+from .questions import (
+    BBoxAnswer,
+    BBoxQuestion,
+    LocationTextAnswer,
+    LocationTextQuestion,
+    QuestionSet,
+    TypedAnswer,
+    from_jev_response,
+    normalize_bbox,
+    to_jev_request,
+)
 
 
 @dataclass(frozen=True)
@@ -208,6 +220,91 @@ class LlamaJevEngine:
             self._process = None
         self._service = None
 
+    async def _evaluate_location(
+        self,
+        jpeg_bytes: bytes,
+        question: LocationTextQuestion | BBoxQuestion,
+        *,
+        context_text: str | None = None,
+    ) -> LocationTextAnswer | BBoxAnswer:
+        assert self._http is not None
+        b64 = base64.b64encode(jpeg_bytes).decode("ascii")
+        if isinstance(question, LocationTextQuestion):
+            prompt_text = (
+                f"{question.instructions}\n"
+                "Answer concisely in under 12 words describing where it is in the frame "
+                "(e.g. 'left side', 'bottom right', 'center', or 'none' if absent)."
+            )
+            schema = {
+                "type": "object",
+                "properties": {"location": {"type": "string"}},
+                "required": ["location"],
+                "additionalProperties": False,
+            }
+            max_tokens = 40
+        else:
+            prompt_text = (
+                f"{question.instructions}\n"
+                "Return JSON with found (boolean) and normalized bounding box coordinates "
+                "x1, y1, x2, y2 on a 0 to 1000 scale (origin top-left). If not visible, set found=false and zeros."
+            )
+            schema = {
+                "type": "object",
+                "properties": {
+                    "found": {"type": "boolean"},
+                    "x1": {"type": "number"},
+                    "y1": {"type": "number"},
+                    "x2": {"type": "number"},
+                    "y2": {"type": "number"},
+                },
+                "required": ["found", "x1", "y1", "x2", "y2"],
+                "additionalProperties": False,
+            }
+            max_tokens = 64
+
+        if context_text:
+            prompt_text = f"{context_text}\n\n{prompt_text}"
+
+        body = {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+                        {"type": "text", "text": prompt_text},
+                    ],
+                }
+            ],
+            "temperature": 0.0,
+            "max_tokens": max_tokens,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "location_response", "strict": True, "schema": schema},
+            },
+        }
+        try:
+            resp = await self._http.post("/v1/chat/completions", json=body)
+            resp.raise_for_status()
+            payload = resp.json()
+            raw = str(payload["choices"][0]["message"]["content"]).strip()
+            parsed = json.loads(raw)
+        except Exception as exc:
+            raise TuitellaError(
+                "EVALUATION_FAILED",
+                f"Location generation failed: {exc}",
+                "Check llama-server /v1/chat/completions support and logs.",
+            ) from exc
+
+        if isinstance(question, LocationTextQuestion):
+            return LocationTextAnswer(value=str(parsed.get("location", "")).strip())
+        found = bool(parsed.get("found", False))
+        bbox = (
+            normalize_bbox(parsed["x1"], parsed["y1"], parsed["x2"], parsed["y2"])
+            if found
+            else None
+        )
+        return BBoxAnswer(found=(found and bbox is not None), bbox=bbox, raw=raw)
+
     async def evaluate_frame(
         self,
         jpeg_bytes: bytes,
@@ -215,32 +312,55 @@ class LlamaJevEngine:
         *,
         context_text: str | None = None,
     ) -> EvalOutcome:
-        if self._service is None:
+        if self._service is None or self._http is None:
             raise TuitellaError(
                 "BACKEND_UNREACHABLE",
                 "Engine is not started",
                 "Use `async with LlamaJevEngine(config):` before evaluating frames.",
             )
-        req = to_jev_request(
-            question_set,
-            jpeg_bytes,
-            model=self._service.settings.model_alias,
-            context_text=context_text,
-        )
+        jev_qs = {
+            qid: q
+            for qid, q in question_set.questions.items()
+            if not isinstance(q, (LocationTextQuestion, BBoxQuestion))
+        }
+        loc_qs = {
+            qid: q
+            for qid, q in question_set.questions.items()
+            if isinstance(q, (LocationTextQuestion, BBoxQuestion))
+        }
+
         t0 = time.perf_counter()
-        try:
-            evaluation = await self._service.evaluate(req)
-        except (RequestError, BackendError) as exc:
-            raise TuitellaError(
-                "EVALUATION_FAILED",
-                f"Frame evaluation failed ({exc.code}): {exc}",
-                "Check llama-server logs and image/question limits.",
-            ) from exc
+        answers: dict[str, TypedAnswer] = {}
+        prefill_ms = 0.0
+        branches_ms = 0.0
+
+        if jev_qs:
+            jev_set = QuestionSet(questions=jev_qs)
+            req = to_jev_request(
+                jev_set,
+                jpeg_bytes,
+                model=self._service.settings.model_alias,
+                context_text=context_text,
+            )
+            try:
+                evaluation = await self._service.evaluate(req)
+            except (RequestError, BackendError) as exc:
+                raise TuitellaError(
+                    "EVALUATION_FAILED",
+                    f"Frame evaluation failed ({exc.code}): {exc}",
+                    "Check llama-server logs and image/question limits.",
+                ) from exc
+            answers.update(from_jev_response(jev_set, evaluation.response))
+            prefill_ms = evaluation.prefill_ms
+            branches_ms = evaluation.branches_ms
+
+        for qid, q in loc_qs.items():
+            answers[qid] = await self._evaluate_location(jpeg_bytes, q, context_text=context_text)
+
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
-        answers = from_jev_response(question_set, evaluation.response)
         return EvalOutcome(
             answers=answers,
             latency_ms=round(elapsed_ms, 2),
-            prefill_ms=round(evaluation.prefill_ms, 2),
-            branches_ms=round(evaluation.branches_ms, 2),
+            prefill_ms=round(prefill_ms, 2),
+            branches_ms=round(branches_ms, 2),
         )

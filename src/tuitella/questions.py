@@ -76,7 +76,22 @@ class CountQuestion(StrictModel):
         return items
 
 
-Question = Annotated[YesNoQuestion | ChoiceQuestion | CountQuestion, Field(discriminator="type")]
+class LocationTextQuestion(StrictModel):
+    type: Literal["location_text"]
+    instructions: str = Field(min_length=1)
+    uses_memory: bool = False
+
+
+class BBoxQuestion(StrictModel):
+    type: Literal["bbox"]
+    instructions: str = Field(min_length=1)
+    uses_memory: bool = False
+
+
+Question = Annotated[
+    YesNoQuestion | ChoiceQuestion | CountQuestion | LocationTextQuestion | BBoxQuestion,
+    Field(discriminator="type"),
+]
 
 
 class QuestionSet(StrictModel):
@@ -110,7 +125,46 @@ class CountAnswer(StrictModel):
     confidence: float = Field(ge=0.0, le=1.0)
 
 
-TypedAnswer = YesNoAnswer | ChoiceAnswer | CountAnswer
+class LocationTextAnswer(StrictModel):
+    type: Literal["location_text"] = "location_text"
+    value: str
+    probability: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+class BBoxAnswer(StrictModel):
+    type: Literal["bbox"] = "bbox"
+    found: bool
+    bbox: list[float] | None = None
+    raw: str = ""
+    probability: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+TypedAnswer = YesNoAnswer | ChoiceAnswer | CountAnswer | LocationTextAnswer | BBoxAnswer
+
+
+def normalize_bbox(x1: float, y1: float, x2: float, y2: float) -> list[float] | None:
+    """Normalize coordinates from either [0, 1] or [0, 1000] into clamped [x1, y1, x2, y2]."""
+    coords = [float(x1), float(y1), float(x2), float(y2)]
+    if max(coords) > 1.0:
+        coords = [c / 1000.0 for c in coords]
+    a, b, c, d = (max(0.0, min(1.0, v)) for v in coords)
+    lo_x, hi_x = (a, c) if a <= c else (c, a)
+    lo_y, hi_y = (b, d) if b <= d else (d, b)
+    if hi_x - lo_x < 1e-4 or hi_y - lo_y < 1e-4:
+        return None
+    return [round(lo_x, 4), round(lo_y, 4), round(hi_x, 4), round(hi_y, 4)]
+
+
+def bbox_iou(box_a: list[float], box_b: list[float]) -> float:
+    ix1 = max(box_a[0], box_b[0])
+    iy1 = max(box_a[1], box_b[1])
+    ix2 = min(box_a[2], box_b[2])
+    iy2 = min(box_a[3], box_b[3])
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    area_a = max(0.0, box_a[2] - box_a[0]) * max(0.0, box_a[3] - box_a[1])
+    area_b = max(0.0, box_b[2] - box_b[0]) * max(0.0, box_b[3] - box_b[1])
+    union = area_a + area_b - inter
+    return round(inter / union, 4) if union > 0 else 0.0
 
 
 def load_questions(source: str | Path) -> QuestionSet:
@@ -185,11 +239,17 @@ def to_jev_request(
                 instructions=q.instructions,
                 criteria=dict(q.options),
             )
-        else:
+        elif isinstance(q, CountQuestion):
             jev_questions[qid] = JevScoreQuestion(
                 type="score",
                 instructions=q.instructions,
                 criteria=q.rubric_descriptions(),
+            )
+        else:
+            raise TuitellaError(
+                "INVALID_ARGS",
+                f"Question {qid!r} of type {q.type!r} cannot be compiled to llamajev",
+                "Route location_text and bbox questions through the generative engine path.",
             )
 
     return SystemOneRequest(
