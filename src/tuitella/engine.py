@@ -15,7 +15,7 @@ from llamajev.backend import BackendError, LlamaClient, Props
 from llamajev.config import Settings as JevSettings
 from llamajev.models import SystemOneResponse, Usage
 from llamajev.prompts import PromptCompiler, build_messages
-from llamajev.runtime import start_backend, stop_backend, wait_ready
+from llamajev.runtime import backend_command, stop_backend, wait_ready
 from llamajev.scoring import answer as score_branch
 from llamajev.service import EvaluationService, RequestError
 
@@ -63,6 +63,7 @@ class BackendConfig:
     n_gpu_layers: int = 99
     startup_timeout: float = 180.0
     request_timeout: float = 120.0
+    extra_server_args: tuple[str, ...] = ()
 
 
 def _is_loopback(url: str) -> bool:
@@ -71,6 +72,11 @@ def _is_loopback(url: str) -> bool:
     except httpx.InvalidURL:
         return False
     return host in {"127.0.0.1", "localhost", "::1"}
+
+
+def _spawn_backend(settings: JevSettings, extra_args: tuple[str, ...]) -> subprocess.Popen:
+    cmd = backend_command(settings) + list(extra_args)
+    return subprocess.Popen(cmd, start_new_session=True)
 
 
 async def probe_backend(url: str) -> dict[str, object]:
@@ -170,7 +176,7 @@ class LlamaJevEngine:
 
         try:
             if not cfg.connect_url:
-                self._process = start_backend(settings)
+                self._process = _spawn_backend(settings, cfg.extra_server_args)
                 try:
                     await wait_ready(backend, self._process, settings.startup_timeout)
                 except (RuntimeError, TimeoutError) as exc:
