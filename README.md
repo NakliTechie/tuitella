@@ -61,14 +61,14 @@ uv run pytest -v
 uv run python scripts/benchmark.py --model M.gguf --mmproj P.gguf --sb-videos 6
 ```
 
-Measured 2026-12-08 on `LFM3-VL-2B-Q4_K_M.gguf` + `mmproj-LFM3-VL-2B-F16.gguf` (Apple Silicon Metal, `max_size=448`, full detail in [docs/BENCHMARK.md](docs/BENCHMARK.md)):
+Measured 2026-12-09 on Apple Silicon (24 GB unified memory, Metal, `max_size=448`, full detail in [docs/BENCHMARK.md](docs/BENCHMARK.md)):
 
-| Suite | Accuracy | Baseline FPS | Optimised FPS |
-|---|---:|---:|---:|
-| Local Batch A (4 clips, 12 frames, 4 Q/frame) | 44 / 48 (91.7%) | 1.134 | **1.180** |
-| Local Batch B (3 clips, 9 frames, memory) | 26 / 30 (86.7%) | 0.767 | **1.012** |
-| Local Batch C (4 clips, 5 frames, location + bbox) | 10 / 10 (100.0%) | 1.269 | **1.269** |
-| `StreamingBench` (6 videos in `201-250`, 30 MCQs) | 15 / 30 (50.0%) | 2.349 | **4.980** |
+| Model | Size | Local A (48 Q) | Local B memory (30 Q) | Local C loc+bbox (10 Q) | `StreamingBench` (20 videos, 100 Q) | SB FPS |
+|---|---:|---:|---:|---:|---:|---:|
+| `LFM3-VL-2B-Q4_K_M` | 1.4 GB | 44/48 (91.7%) | 26/30 (86.7%) | 10/10 (100%) | 55/100 (55.0%) | **5.585** |
+| `gemma-4-12b-it-qat-q4_0` | 6.7 GB | 43/48 (89.6%) | **29/30 (96.7%)** | 10/10 (100%) | **67/100 (67.0%)** | 0.620 |
+
+With `--motion-threshold 0.03` on a static camera-trap clip (`roe-deer-trail.webm`), tuitella reached **8.23 FPS** (5/6 static frames reused).
 
 ## License
 
